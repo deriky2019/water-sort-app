@@ -1,0 +1,64 @@
+name: Build APK
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Baixar o jogo atual do GitHub Pages
+        run: |
+          mkdir -p www
+          curl -fL -o www/index.html https://deriky2019.github.io/Game/index.html
+          curl -fL -o www/manifest.json https://deriky2019.github.io/Game/manifest.json
+          curl -fL -o www/sw.js https://deriky2019.github.io/Game/sw.js
+
+      - run: npm install
+
+      - name: Gerar projeto Android
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Recuperar chave de assinatura
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/signing.keystore
+
+      - name: Configurar assinatura
+        env:
+          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          cat >> android/app/build.gradle <<EOG
+          android {
+            signingConfigs {
+              release {
+                storeFile file("signing.keystore")
+                storePassword "$KS_PASS"
+                keyAlias "$KS_ALIAS"
+                keyPassword "$KS_PASS"
+              }
+            }
+            buildTypes {
+              release {
+                signingConfig signingConfigs.release
+              }
+            }
+          }
+          EOG
+
+      - name: Compilar APK
+        working-directory: android
+        run: ./gradlew assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: water-sort-apk
+          path: android/app/build/outputs/apk/release/*.apk
