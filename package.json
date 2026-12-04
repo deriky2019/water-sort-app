@@ -2,9 +2,6 @@
   "name": "water-sort-app",
   "version": "1.0.0",
   "private": true,
-  "scripts": {
-    "build": "echo 'web files are in www/'"
-  },
   "dependencies": {
     "@capacitor/core": "^6.0.0",
     "@capacitor/android": "^6.0.0",
